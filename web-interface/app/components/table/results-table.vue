@@ -264,7 +264,6 @@ const groups = grouper(props.columns.map((c, idx) => ({
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   overflow: hidden;
-  background-color: var(--waifu-card);
 }
 
 .results-toolbar {
@@ -324,7 +323,6 @@ const groups = grouper(props.columns.map((c, idx) => ({
 
 .results-table {
   min-width: 640px;
-  background-color: var(--waifu-card)
 }
 
 .results-table :deep(th) {
@@ -368,17 +366,17 @@ const groups = grouper(props.columns.map((c, idx) => ({
 
 .results-table :deep(.mod-link:hover .mod-name),
 .results-table :deep(.mod-link:focus-visible .mod-name) {
-  text-decoration-color: var(--waifu-accent);
+  text-decoration-color: rgb(var(--v-theme-primary));
 }
 
 .results-table :deep(.mod-link:hover .mod-icon),
 .results-table :deep(.mod-link:focus-visible .mod-icon) {
-  color: var(--waifu-accent);
+  color: rgb(var(--v-theme-primary));
   opacity: 1;
 }
 
 .results-table :deep(.mod-link:focus-visible) {
-  outline: 2px solid var(--waifu-accent);
+  outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 3px;
 }
 
@@ -412,17 +410,17 @@ const groups = grouper(props.columns.map((c, idx) => ({
 
 .results-table :deep(.file-source-link:hover .file-source-name),
 .results-table :deep(.file-source-link:focus-visible .file-source-name) {
-  color: var(--waifu-accent);
+  color: rgb(var(--v-theme-primary));
 }
 
 .results-table :deep(.file-source-link:hover .file-source-icon),
 .results-table :deep(.file-source-link:focus-visible .file-source-icon) {
-  color: var(--waifu-accent);
+  color: rgb(var(--v-theme-primary));
   opacity: 1;
 }
 
 .results-table :deep(.file-source-link:focus-visible) {
-  outline: 2px solid var(--waifu-accent);
+  outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 3px;
 }
 

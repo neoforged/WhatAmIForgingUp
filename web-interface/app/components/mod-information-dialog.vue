@@ -220,7 +220,6 @@ const close = () => {
 .mod-dialog-card {
   max-height: calc(100vh - 32px);
   border-radius: 12px;
-  background-color: var(--waifu-card);
   overflow: hidden;
 }
 
@@ -235,7 +234,7 @@ const close = () => {
 }
 
 .mod-icon-placeholder {
-  color: var(--waifu-accent);
+  color: rgb(var(--v-theme-primary));
 }
 
 .mod-title {

@@ -111,21 +111,17 @@ onMounted(() => {
 <style>
 :root {
   color-scheme: dark;
-  --waifu-accent: #8bc34a;
-  --waifu-accent-soft: #8BC34A1F;
-  --waifu-surface: #17191c;
-  --waifu-card: #17191c;
 }
 
 body {
-  background: #0f1113;
+  background: rgb(var(--v-theme-background));
 }
 </style>
 
 <style scoped>
 .app-bar {
   backdrop-filter: blur(16px);
-  background: #181A1DEB !important;
+  background: rgba(var(--v-theme-surface), 0.92) !important;
 }
 
 .apptitle {
@@ -143,11 +139,11 @@ body {
 .route-name::before {
   content: '/';
   margin-right: 10px;
-  color: var(--waifu-accent);
+  color: rgb(var(--v-theme-primary));
 }
 
 .drawer {
-  background: #17191c !important;
+  background: rgb(var(--v-theme-surface)) !important;
 }
 
 .alert-dialog-card {
