@@ -1,38 +1,89 @@
 <template>
-  <div>
-    <v-dialog v-model="showDialog" max-width="840">
-      <v-card :title="fileContent ? `Source of ${file?.file.name}` : 'Attempting to locate source'" :loading="loading" class="source-dialog-card">
-        <template v-slot:text>
-          <div class="source-dialog-content">
-          <v-select v-if="branches && branches.length > 0"
-                    :items="branches"
-                    v-model="selectedBranch"
-                    label="Select branch"
-                    density="compact"/>
-          <p v-if="error">{{ error }}</p>
-          <v-btn v-if="error && binaryUrl && file?.file?.binaryExtractor"
-                  @click="openFromBinary()"
-                  text="Decompile from binary instead"
-                  :disabled="loading"
-                  color="primary"/>
-          <code-block v-if="fileContent" :code="fileContent" :language="fileExtension" class="mb-3"/>
-          <v-chip v-if="fileLink"
-                  :href="fileLink"
-                  target="_blank"
-                  text="View on GitHub"
-                  append-icon="mdi-open-in-new"/>
+  <v-dialog v-model="showDialog" width="min(960px, calc(100vw - 32px))">
+    <v-card :loading="loading" class="source-dialog-card">
+      <v-card-item class="source-dialog-header">
+        <template v-slot:prepend>
+          <v-avatar size="44" rounded="10" color="secondary" variant="text">
+            <v-icon :icon="fileIcons[fileExtension?.toLowerCase() ?? ''] ?? 'mdi-file-code-outline'" size="23" />
+          </v-avatar>
+        </template>
+        <v-card-title class="source-dialog-title">
+          {{ fileContent ? file?.file.name : 'Locating source' }}
+        </v-card-title>
+        <v-card-subtitle class="source-dialog-subtitle">
+          {{ fileContent ? `${fileContent.split(/\r\n|\r|\n/).length} lines` : 'Resolving repository and branch' }}
+        </v-card-subtitle>
+      </v-card-item>
+
+      <v-divider />
+
+      <v-card-text class="source-dialog-content">
+        <div v-if="sourceOptions.length" class="source-toolbar">
+          <v-select
+              v-model="selectedSource"
+              :items="sourceOptions"
+              label="Source"
+              density="comfortable"
+              variant="outlined"
+              hide-details
+              prepend-inner-icon="mdi-source-repository"
+              class="source-select"
+          />
+          <div class="source-actions">
+            <v-btn
+                v-if="fileLink"
+                :href="fileLink"
+                target="_blank"
+                icon="mdi-open-in-new"
+                variant="text"
+                size="small"
+                aria-label="View source on GitHub"
+            />
           </div>
-        </template>
-        <template v-slot:actions>
+        </div>
+
+        <v-alert
+            v-if="error"
+            type="error"
+            variant="text"
+            density="compact"
+            class="source-error"
+            :text="error"
+        />
+        <div v-if="error && binaryUrl && file?.file?.binaryExtractor" class="d-flex justify-center">
           <v-btn
-              text="Close"
-              @click="showDialog = false"
-              variant="tonal"
-          ></v-btn>
-        </template>
-      </v-card>
-    </v-dialog>
-  </div>
+              @click="selectedSource = 'decompile'"
+              :text="`${decompAction} from binary instead`"
+              :disabled="loading"
+              color="primary"
+              variant="flat"
+              prepend-icon="mdi-code-json"
+          />
+        </div>
+
+        <div v-if="!error && loading" class="loading-state">
+          <v-progress-circular indeterminate color="primary" size="38" width="3" />
+          <div>
+            <strong>Loading source</strong>
+            <span>This may take a moment.</span>
+          </div>
+        </div>
+
+        <code-block
+            v-if="fileContent"
+            :code="fileContent"
+            :language="fileExtension"
+            class="source-code"
+        />
+      </v-card-text>
+
+      <v-divider />
+      <v-card-actions class="source-dialog-actions">
+        <v-spacer />
+        <v-btn text="Close" @click="close" variant="tonal" />
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script setup lang="ts">
@@ -64,6 +115,12 @@ const fileExtension = computed(() => {
   return split ? split[split.length - 1] : undefined
 })
 
+const fileIcons = {
+  java: 'mdi-language-java',
+  json: 'mdi-code-json',
+  kt: 'mdi-language-kotlin'
+} as any
+
 const showDialog = ref(false)
 const loading = ref(false)
 const error = ref(null as string | null)
@@ -75,7 +132,20 @@ type GitHubRepo = {
 
 const repo = ref<GitHubRepo>()
 const branches = ref(null as string[] | null)
-const selectedBranch = ref(null as string | null)
+const selectedSource = ref<string | null>(null)
+
+const decompAction = computed(() => fileExtension.value == 'java' ? 'Decompile' : 'Read')
+
+const sourceOptions = computed(() => {
+  const options = (branches.value ?? []).map(branch => ({
+    title: branch,
+    value: `branch:${branch}`
+  }))
+  if (binaryUrl.value && file.value?.file?.binaryExtractor) {
+    options.push({title: `${decompAction.value} from JAR`, value: 'decompile'})
+  }
+  return options
+})
 
 const fileContent = ref(null as string | null)
 const fileLink = ref(null as string | null)
@@ -93,11 +163,23 @@ const extractGitHub = (url: string): GitHubRepo | null => {
   return null
 }
 
+function reset() {
+  error.value = null
+  branches.value = null
+  repo.value = undefined
+  binaryUrl.value = null
+  selectedSource.value = null
+  fileContent.value = null
+  fileLink.value = null
+  binaryUrl.value = null
+}
+
 watch(file, newValue => {
   if (newValue == null) return
 
   showDialog.value = true
   loading.value = true
+  reset()
   fetchWithVersion(client, MOD_INFORMATION, {
     ids: [newValue!.mod],
     includeDownloadUrl: true
@@ -156,14 +238,14 @@ watch(file, newValue => {
                 }
                 // The simplest scenario: repo has only one branch
                 if (repoBranches.length == 1) {
-                  selectedBranch.value = repoBranches[0]!!
+                  selectedSource.value = 'branch:' + repoBranches[0]!!
                   return
                 }
 
                 const attemptSelection = (branches: (string | null)[]) => {
                   for (let branch of branches) {
                     if (branch && repoBranches.includes(branch)) {
-                      selectedBranch.value = branch
+                      selectedSource.value = 'branch:' + branch
                       return
                     }
                   }
@@ -191,7 +273,7 @@ watch(file, newValue => {
 
                 // Otherwise keep removing components until a match can be found (e.g. 1.21.1 -> 1.21)
                 const mcSplit = mcVersion!.split('.')
-                while (mcSplit.length > 1 && !selectedBranch.value) {
+                while (mcSplit.length > 1 && !selectedSource.value) {
                   mcSplit.pop()
                   selectBranchAutomatically(mcSplit.join('.'))
                 }
@@ -209,13 +291,13 @@ function resetContent() {
   fileLink.value = null
 }
 
-watch(selectedBranch, newBranch => {
-  if (!newBranch || !repo.value || !file.value) return
+const onBranchSelected = (branch: string | null) => {
+  if (!branch || !repo.value || !file.value) return
   resetContent()
 
   const repository = repo.value!!
 
-  downloadGitHubBranch(repository.owner, repository.repo, newBranch)
+  downloadGitHubBranch(repository.owner, repository.repo, branch)
       .then(result => {
         const zip = new JSZip()
         zip.loadAsync(result)
@@ -225,17 +307,27 @@ watch(selectedBranch, newBranch => {
                   .find(f => f.name.endsWith(fileName))
 
               if (!zipFile) {
-                error.value = `Cannot find file named ${fileName} in branch ${newBranch}.`
+                error.value = `Cannot find file named ${fileName} in branch ${branch}.`
                 loading.value = false
               } else {
                 zipFile.async('string').then(result => {
                   fileContent.value = result
-                  fileLink.value = `https://github.com/${repository.owner}/${repository.repo}/blob/${newBranch}/${zipFile.name.substring(zipFile.name.indexOf('/') + 1)}`
+                  fileLink.value = `https://github.com/${repository.owner}/${repository.repo}/blob/${branch}/${zipFile.name.substring(zipFile.name.indexOf('/') + 1)}`
                   loading.value = false
                 })
               }
             })
       })
+}
+
+watch(selectedSource, newSource => {
+  if (!newSource) return
+
+  if (newSource === 'decompile') {
+    openFromBinary()
+  } else if (newSource.startsWith('branch:')) {
+    onBranchSelected(newSource.substring('branch:'.length))
+  }
 })
 
 const openFromBinary = () => {
@@ -258,16 +350,15 @@ const openFromBinary = () => {
 
 watch(showDialog, newValue => {
   if (!newValue) {
+    file.value = undefined
     loading.value = false
-    error.value = null
-    branches.value = null
-    repo.value = undefined
-    selectedBranch.value = null
-    fileContent.value = null
-    fileLink.value = null
-    binaryUrl.value = null
+    reset()
   }
 })
+
+const close = () => {
+  showDialog.value = false
+}
 </script>
 
 <style scoped>
@@ -277,10 +368,83 @@ watch(showDialog, newValue => {
   overflow: hidden;
 }
 
+.source-dialog-header {
+  min-height: 72px;
+  padding: 12px 12px 12px 16px;
+}
+
+.source-dialog-title {
+  font-size: 1.05rem;
+  font-weight: 750;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: 2px 8px;
+}
+
+.source-dialog-subtitle {
+  padding-inline: 2px 8px;
+  color: rgba(var(--v-theme-on-surface), 0.58);
+}
+
 .source-dialog-content {
   max-height: calc(100vh - 170px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 16px;
+}
+
+.source-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.source-select {
+  max-width: 320px;
+  flex: 1 1 320px;
+}
+
+.source-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.source-error {
+  margin-bottom: 12px;
+}
+
+.loading-state {
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 10px;
+  background: rgba(var(--v-theme-surface-variant), 0.12);
+}
+
+.loading-state div {
+  display: grid;
+  gap: 2px;
+}
+
+.loading-state span {
+  font-size: 0.82rem;
+  color: rgba(var(--v-theme-on-surface), 0.52);
+}
+
+.source-code {
+  max-height: calc(100vh - 280px);
+  overflow: auto;
+}
+
+.source-dialog-actions {
+  padding: 8px 12px;
 }
 
 @media (max-width: 960px) {
@@ -291,6 +455,31 @@ watch(showDialog, newValue => {
 
   .source-dialog-content {
     max-height: calc(100vh - 132px);
+    padding: 12px;
+  }
+
+  .source-toolbar {
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 520px) {
+  .source-dialog-header {
+    min-height: 64px;
+  }
+
+  .source-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .source-select {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .source-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 </style>

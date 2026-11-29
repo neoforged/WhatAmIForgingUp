@@ -54,9 +54,6 @@
                   items-per-page="25"
                   @update:current-items="value => currentItems = (value as any[]).flatMap(expandCurrentItem)"
     >
-      <template v-for="head in headers" v-slot:[`header.${head.key}`]="{ column }">
-        <b>{{ column.title }}</b>
-      </template>
       <template v-for="(column, idx) in columns" v-slot:[`item.col_${idx}`]="{ item, value }">
         <component :is="render(column, item, value)" />
       </template>
@@ -332,6 +329,10 @@ const groups = grouper(props.columns.map((c, idx) => ({
 
 .results-table :deep(td) {
   white-space: nowrap;
+}
+
+.results-table :deep(.v-data-table-header__content) {
+  font-weight: bold;
 }
 
 /* Mod link styling */
