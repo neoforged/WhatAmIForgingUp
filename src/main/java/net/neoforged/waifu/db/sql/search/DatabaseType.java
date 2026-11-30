@@ -17,7 +17,7 @@ import java.util.function.UnaryOperator;
 public class DatabaseType {
     private final DatabaseSchema schema;
 
-    final String tableName;
+    public final String tableName;
     private final String groupBy;
 
     private final Map<String, QueryBuilder> fields;

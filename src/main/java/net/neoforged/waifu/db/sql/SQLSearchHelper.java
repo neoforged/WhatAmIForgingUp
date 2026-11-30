@@ -44,6 +44,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static net.neoforged.waifu.db.sql.search.DatabaseType.QueryBuilder.directColumn;
@@ -784,17 +785,36 @@ public class SQLSearchHelper implements DatabaseSearchHelper {
     private Object executePaginatedRequest(DatabaseType type, DataFetchingEnvironment env, String... paginateOn) {
         var builder = type.createQuery();
 
+        // To avoid running the joins caused by field selections over the entire table (even if we only care about the paginated subset):
+        // Create a pagination subquery that contains the query filters and the range filters on the pagination columns
+        var paginationQuery = builder.subBuilder(type.tableName);
+        for (int i = 0; i < paginateOn.length; i++) {
+            paginationQuery.requestColumn(paginateOn[i], "_pagination_key_" + i);
+        }
+
+        Map<String, Object> filter = env.getArgument("where");
+        if (filter != null) {
+            type.applyFilter(paginationQuery, filter);
+        }
+
+        var pagination = Pagination.parse(env);
+        applyPagination(paginationQuery, pagination, paginateOn);
+
+        // Then join on the subquery, which will only include the relevant rows and as such any further joining is executed only on these rows.
+        builder.joinOn("(" + paginationQuery.format() + ") _pagination", SqlCondition.allOf(
+                IntStream.range(0, paginateOn.length).mapToObj(i -> SqlCondition.equals("_pagination._pagination_key_" + i, paginateOn[i])).toList()
+        ));
+
         var selection = env.getSelectionSet().getFields("edges/node");
         if (!selection.isEmpty()) {
             type.apply(builder, selection.getFirst());
         }
 
-        Map<String, Object> filter = env.getArgument("where");
-        if (filter != null) {
-            type.applyFilter(builder, filter);
-        }
+        // We don't need to use executePaginated as the sorting and the limiting is pointless, but we still need to ensure the correct order and request the id column.
+        requestId(builder, paginateOn);
+        pagination.applyOrdering(builder, paginateOn);
 
-        return paginate(builder, Pagination.parse(env), paginateOn);
+        return executeQuery(builder, paginatedProducer(pagination));
     }
 
     private Map<String, Object> executeQuery(SqlSearchBuilder builder) {
@@ -871,16 +891,8 @@ public class SQLSearchHelper implements DatabaseSearchHelper {
                 }));
     }
 
-    private Object paginate(SqlSearchBuilder builder, Pagination pagination, String... paginateOn) {
-        builder.requestColumn(paginateOn.length == 1 ? paginateOn[0] : ("array[" + String.join(", ", paginateOn) + "]"), "id");
-
-        for (String pag : paginateOn) {
-            if (pagination.descending()) {
-                builder.orderBy(pag + " desc");
-            } else {
-                builder.orderBy(pag);
-            }
-        }
+    private void applyPagination(SqlSearchBuilder builder, Pagination pagination, String[] paginateOn) {
+        pagination.applyOrdering(builder, paginateOn);
 
         // We need at least one additional element so we can check if we have a next page
         int limit = pagination.limit() + 1;
@@ -895,12 +907,12 @@ public class SQLSearchHelper implements DatabaseSearchHelper {
         }
 
         builder.limit(limit);
+    }
 
-        var expected = limit;
-
-        return executeQuery(builder, (rs, ctx, columns) -> {
+    private DBResultProducer<Object> paginatedProducer(Pagination pagination) {
+        return (rs, ctx, columns) -> {
             int colCount = rs.getMetaData().getColumnCount();
-            var lst = new ArrayList<Map<String, Object>>(expected);
+            var lst = new ArrayList<Map<String, Object>>(pagination.limit() + 1);
 
             boolean haveAfter = false, haveBefore = false;
 
@@ -993,7 +1005,17 @@ public class SQLSearchHelper implements DatabaseSearchHelper {
                     "pageInfo", pag,
                     "count", lst.size()
             );
-        });
+        };
+    }
+
+    private void requestId(SqlSearchBuilder builder, String[] idComponents) {
+        builder.requestColumn(idComponents.length == 1 ? idComponents[0] : ("array[" + String.join(", ", idComponents) + "]"), "id");
+    }
+
+    private Object paginate(SqlSearchBuilder builder, Pagination pagination, String... paginateOn) {
+        requestId(builder, paginateOn);
+        applyPagination(builder, pagination, paginateOn);
+        return executeQuery(builder, paginatedProducer(pagination));
     }
 
     private static SqlCondition buildWhereClause(List<Integer> cursorComponents, String[] paginateOn, boolean descending) {
@@ -1021,6 +1043,16 @@ public class SQLSearchHelper implements DatabaseSearchHelper {
     }
 
     private record Pagination(int limit, boolean descending, List<Integer> after, List<Integer> before) {
+        public void applyOrdering(SqlSearchBuilder builder, String[] paginateOn) {
+            for (String pag : paginateOn) {
+                if (this.descending()) {
+                    builder.orderBy(pag + " desc");
+                } else {
+                    builder.orderBy(pag);
+                }
+            }
+        }
+
         private static Pagination parse(DataFetchingEnvironment env) {
             return parse(env.getArguments(), GraphQLTokenPrivilege.PAGINATION_LIMIT.get(env));
         }
