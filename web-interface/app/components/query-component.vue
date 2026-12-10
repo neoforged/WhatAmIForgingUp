@@ -26,9 +26,16 @@
       </v-card-text>
     </v-card>
     <br/>
-    <slot name="result-display"></slot>
+    <slot v-if="allParametersSet()" name="result-display" />
+    <v-alert
+        v-else
+        type="info"
+        variant="tonal"
+        title="Missing parameters"
+        text="Fill out the required fields and run the query to view its results."
+    />
   </div>
-  <v-dialog eager v-model="dialog" persistent width="min(760px, calc(100vw - 32px))">
+  <v-dialog eager v-model="dialog" width="min(760px, calc(100vw - 32px))">
     <v-card
         class="query-dialog-card"
     >
