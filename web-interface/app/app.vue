@@ -37,7 +37,11 @@
             <v-list-item title="All Queries" to="/queries/" router/>
             <div v-for="group in QUERIES">
               <v-divider class="ma-1 ms-10"/>
-              <v-list-subheader class="text-high-emphasis text-uppercase font-weight-black" :title="group.group"/>
+              <v-list-subheader class="text-high-emphasis text-uppercase font-weight-black" :title="group.group">
+                <div style="display: flex; align-items: center;">
+                  <v-icon :icon="group.icon" size="15" class="mr-1"/>{{ group.group }}
+                </div>
+              </v-list-subheader>
               <v-list-item v-for="q in group.queries"
                            :title="q.name"
                            router :to="`/queries/${group.path}/${q.path}`"/>

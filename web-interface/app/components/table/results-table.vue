@@ -1,5 +1,34 @@
 <template>
   <v-card title="Results" flat class="results-card">
+    <template v-slot:append>
+      <v-btn
+          v-bind="props"
+          :loading="loading || loadingSourcesDownload"
+          density="compact"
+          variant="text"
+          class="mr-1"
+          v-tooltip="'Download and decompile classes on this page'"
+          size="30"
+          rounded
+          @click="downloadSources()"
+          v-if="columns.find(c => c.sourceDownloader)"
+      >
+        <v-icon icon="mdi-source-repository-multiple" size="25" />
+      </v-btn>
+      <v-btn
+          v-bind="props"
+          :loading="loading"
+          density="compact"
+          variant="text"
+          class="mr-1"
+          v-tooltip="'Download data'"
+          size="30"
+          rounded
+          @click="download()"
+      >
+        <v-icon icon="mdi-table-arrow-down" size="25" />
+      </v-btn>
+    </template>
     <template v-slot:text>
       <div class="results-toolbar" :class="{ 'has-additional-columns': additionalColumns.length > 0 }">
         <div class="search-control">
@@ -56,35 +85,6 @@
     >
       <template v-for="(column, idx) in columns" v-slot:[`item.col_${idx}`]="{ item, value }">
         <component :is="render(column, item, value)" />
-      </template>
-      <template v-slot:footer.prepend>
-        <v-btn
-            v-bind="props"
-            :loading="loading || loadingSourcesDownload"
-            density="compact"
-            variant="text"
-            class="mr-1"
-            v-tooltip="'Download and decompile classes on this page'"
-            size="30"
-            rounded
-            @click="downloadSources()"
-            v-if="columns.find(c => c.sourceDownloader)"
-        >
-          <v-icon icon="mdi-source-repository-multiple" size="25" />
-        </v-btn>
-        <v-btn
-            v-bind="props"
-            :loading="loading"
-            density="compact"
-            variant="text"
-            class="mr-1"
-            v-tooltip="'Download data'"
-            size="30"
-            rounded
-            @click="download()"
-        >
-          <v-icon icon="mdi-file-download-outline" size="25" />
-        </v-btn>
       </template>
     </v-data-table>
     </div>

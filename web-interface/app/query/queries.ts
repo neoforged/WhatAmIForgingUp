@@ -648,6 +648,7 @@ export const ENUM_EXTENSIONS_QUERY = queryType(
 export const QUERIES: {
   group: string
   path: string
+  icon: string
   queries: {
     name: string
     path: string
@@ -657,6 +658,7 @@ export const QUERIES: {
   {
     group: 'Classes',
     path: 'classes',
+    icon: 'mdi-language-java',
     queries: [
       {
         name: 'Annotated Classes',
@@ -695,6 +697,7 @@ export const QUERIES: {
   {
     group: 'Mixins',
     path: 'mixin',
+    icon: 'mdi-puzzle-outline',
     queries: [
       {
         name: 'Mixins targetting Class',
@@ -711,6 +714,7 @@ export const QUERIES: {
   {
     group: 'Data Files',
     path: 'data-files',
+    icon: 'mdi-file-document-outline',
     queries: [
       {
         name: 'Recipes',
@@ -722,6 +726,7 @@ export const QUERIES: {
   {
     group: 'Tags',
     path: 'tags',
+    icon: 'mdi-tag-outline',
     queries: [
       {
         name: 'Tags containing element',
@@ -733,6 +738,7 @@ export const QUERIES: {
   {
     group: 'NeoForge',
     path: 'neoforge',
+    icon: 'mdi-anvil',
     queries: [
       {
         name: 'Enum Extensions',
