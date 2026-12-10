@@ -13,7 +13,7 @@ import {
   fileNamed,
   formatAnnotation,
   getClassSourceFileName,
-  getRecipeSourceFileName,
+  getRecipeSourceFileName, highlightingSelection,
   isMixinInjection, MIXIN_INJECTION_ANNOTATION_VALUE_COMPARATOR,
   sanitise
 } from "~/utils/utils";
@@ -58,7 +58,8 @@ export const METHOD_REFERENCES_QUERY = queryType(
                 mtd.references.map(ref => ({
                   mod: ref.owner.mod,
                   cls: ref.owner.name,
-                  mtd: mtd.name + mtd.descriptor
+                  mtd: mtd.name + mtd.descriptor,
+                  _rm: params.method.value
                 }))
             ) ?? []),
 
@@ -73,7 +74,7 @@ export const METHOD_REFERENCES_QUERY = queryType(
         groupable: true,
         value: item => item.cls,
         mod: item => item.mod,
-        fileName: getClassSourceFileName
+        fileName: highlightingSelection(getClassSourceFileName, (item, line) => line.includes(`.${item._rm}(`))
       }),
       {
         title: 'Referenced Method',
@@ -171,7 +172,8 @@ export const FIELD_REFERENCES_QUERY = queryType(
                 fld.references.map(ref => ({
                   mod: ref.owner.mod,
                   cls: ref.owner.name,
-                  fld: fld.name
+                  fld: fld.name,
+                  _rf: params.field.value
                 }))
             ) ?? []),
 
@@ -186,7 +188,7 @@ export const FIELD_REFERENCES_QUERY = queryType(
         groupable: true,
         value: item => item.cls,
         mod: item => item.mod,
-        fileName: getClassSourceFileName
+        fileName: highlightingSelection(getClassSourceFileName, (item, line) => line.includes(`.${item._rf}`))
       }),
       {
         title: 'Referenced Field',
@@ -323,7 +325,8 @@ export const CLASSES_DEFINING_METHODS_QUERY = queryType(
       }, data => (data.gameVersion?.classDefinitions)!);
       return values.map(item => ({
         mod: item.mod,
-        cls: item.name.replaceAll('/', '.')
+        cls: item.name.replaceAll('/', '.'),
+        m: item.methods.map(it => it.name)
       }));
     },
     renderAsTable([
@@ -336,7 +339,8 @@ export const CLASSES_DEFINING_METHODS_QUERY = queryType(
         title: 'Class',
         value: item => item.cls,
         mod: item => item.mod,
-        fileName: getClassSourceFileName
+        fileName: highlightingSelection(getClassSourceFileName, (item, line) =>
+            item.m.findIndex(met => line.includes(` ${met}(`)) >= 0)
       })
     ])
 )

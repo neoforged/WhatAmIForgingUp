@@ -4,8 +4,8 @@
   </div>
 </template>
 
-<script>
-import {onMounted, ref, watch} from 'vue';
+<script lang="ts">
+import {nextTick, onMounted, ref, watch} from 'vue';
 import hljs from 'highlight.js'
 
 import 'highlight.js/styles/github-dark.css'
@@ -25,22 +25,83 @@ export default {
     language: {
       type: String
     },
+    highlightLines: {
+      type: Array,
+      required: false
+    },
     compact: {
       type: Boolean,
       default: false
     }
   },
   setup(props) {
-    const codeRef = ref(null);
+    const codeRef = ref<HTMLElement | null>(null);
 
-    const highlight = () => {
-      if (codeRef.value && props.language) {
-        hljs.highlightElement(codeRef.value)
+    const getTextPosition = (root: Node, position: number) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let remaining = position;
+      let node = walker.nextNode();
+
+      while (node) {
+        if (remaining <= (node.textContent?.length ?? 0)) {
+          return {node, offset: remaining};
+        }
+        remaining -= node.textContent?.length ?? 0;
+        node = walker.nextNode();
+      }
+
+      return null;
+    };
+
+    const highlight = async () => {
+      await nextTick();
+      const codeElement = codeRef.value;
+      if (!codeElement) return;
+
+      codeElement.removeAttribute('data-highlighted');
+      if (props.language) hljs.highlightElement(codeElement);
+
+      const highlightLines = new Set(props.highlightLines as number[] ?? [])
+      if (highlightLines.size == 0) return
+
+      const codeText = codeElement.textContent;
+      const lines = codeText.split(/\r\n|\r|\n/);
+
+      let first = false;
+
+      for (let line of [...highlightLines].sort()) {
+        const lineText = lines[line];
+        if (!lineText) return;
+
+        const lineBreak = /\r\n|\r|\n/g;
+        let lineStart = 0;
+        for (let currentLine = 0; currentLine < line; currentLine++) {
+          const match = lineBreak.exec(codeText);
+          if (!match) return;
+          lineStart = lineBreak.lastIndex;
+        }
+
+        const start = getTextPosition(codeElement, lineStart);
+        const end = getTextPosition(codeElement, lineStart + lineText.length);
+        if (!start || !end) return;
+
+        const range = document.createRange();
+        range.setStart(start.node, start.offset);
+        range.setEnd(end.node, end.offset);
+        const highlightElement = document.createElement('span');
+        highlightElement.className = 'selected-line';
+        highlightElement.appendChild(range.extractContents());
+        range.insertNode(highlightElement);
+
+        if (!first) {
+          highlightElement.scrollIntoView({block: 'center'});
+          first = true;
+        }
       }
     };
 
     onMounted(highlight);
-    watch(() => props.code, highlight);
+    watch(() => [props.code, props.language, props.highlightLines], highlight);
 
     return {codeRef};
   }
@@ -54,6 +115,14 @@ export default {
   background: rgba(0, 0, 0, 0.16);
   scrollbar-width: none;
   overflow-x: auto;
+
+  :deep(.selected-line) {
+    box-sizing: border-box;
+    margin-inline: -12px;
+    padding-inline: 12px;
+    background: rgba(var(--v-theme-primary), 0.16);
+    box-shadow: inset 3px 0 rgb(var(--v-theme-primary));
+  }
 }
 
 .code-block--compact {

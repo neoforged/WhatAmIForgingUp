@@ -73,6 +73,7 @@
             v-if="fileContent"
             :code="fileContent"
             :language="fileExtension"
+            :highlight-lines="highlightedLines"
             class="source-code"
         />
       </v-card-text>
@@ -148,6 +149,18 @@ const sourceOptions = computed(() => {
 })
 
 const fileContent = ref(null as string | null)
+const highlightedLines = computed(() => {
+  const content = fileContent.value
+  if (!content || !props.selectedFile?.file.lineHighlighter) return []
+  const result: number[] = []
+  const lines = content.split(/\r\n|\r|\n/)
+  for (let i = 0; i < lines.length; i++) {
+    if (props.selectedFile.file.lineHighlighter(lines[i]!)) {
+      result.push(i)
+    }
+  }
+  return result
+})
 const fileLink = ref(null as string | null)
 
 const binaryUrl = ref(null as string | null)
@@ -270,14 +283,20 @@ watch(file, newValue => {
 
                 // First attempt selecting a branch based on the exact Minecraft verison
                 selectBranchAutomatically(mcVersion!)
+                // or the Minecraft version with .x at the end
+                if (!selectedSource.value) selectBranchAutomatically(mcVersion! + '.x')
 
-                // Otherwise keep removing components until a match can be found (e.g. 1.21.1 -> 1.21)
+                // Otherwise keep removing components until a match can be found (e.g. 1.21.1 -> 1.21.x, 1.21)
                 const mcSplit = mcVersion!.split('.')
                 while (mcSplit.length > 1 && !selectedSource.value) {
                   mcSplit.pop()
-                  selectBranchAutomatically(mcSplit.join('.'))
+                  selectBranchAutomatically(mcSplit.join('.') + '.x')
+                  if (!selectedSource.value) {
+                    selectBranchAutomatically(mcSplit.join('.'))
+                  }
                 }
               })
+              .catch(err => error.value = `Cannot load sources from GitHub: ${err}`)
         }
 
         loading.value = false

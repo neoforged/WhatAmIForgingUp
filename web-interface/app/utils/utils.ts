@@ -15,8 +15,22 @@ export function deleteCookieByName(name: string) {
 
 export interface FileSelection {
   name: string,
+  lineHighlighter?(content: string): boolean;
 
   binaryExtractor?: (zip: JSZip) => Promise<{ content: string } | { error: string }>
+}
+
+export function highlightingSelection<T>(selectionProvider: (value: string, item: T) => FileSelection | null, highlight: (item: T, line: string) => boolean): (value: string, item: T) => FileSelection | null {
+  return (value, item) => {
+    const selection = selectionProvider(value, item)
+    if (!selection) return null
+    return {
+      ...selection,
+      lineHighlighter(content: string): boolean {
+        return highlight(item, content)
+      }
+    }
+  }
 }
 
 export function getClassSourceFileName(className: string): FileSelection {

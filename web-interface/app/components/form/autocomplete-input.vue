@@ -43,7 +43,7 @@ function querySelections(v?: string) {
       return // avoid race condition
     }
     props.strategy!!(v).then(res => {
-      autoComplete.value = res
+      autoComplete.value = [...new Set(res)]
       loading.value = false
     })
   }, 500)

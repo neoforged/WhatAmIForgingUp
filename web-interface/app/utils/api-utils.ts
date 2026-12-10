@@ -29,6 +29,10 @@ export function getBaseUrl() {
 
 export async function getGitHubBranches(owner: string, repo: string): Promise<string[]> {
   const res = await fetch(getBaseUrl() + `/api/internal/github-refs/${owner}/${repo}`)
+  const status = res.status
+  if (status != 200) {
+    return Promise.reject(await res.text())
+  }
   return (await res.json() as string[]).map(s => s.replace('refs/heads/', ''))
 }
 

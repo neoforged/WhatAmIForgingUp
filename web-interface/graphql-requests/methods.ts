@@ -98,6 +98,9 @@ export const CLASSES_DEFINING_METHODS: TypedDocumentNode<
                             id
                             name
                         }
+                        methods(where: $methodFilter) {
+                            name
+                        }
                     }
                 }
             }
