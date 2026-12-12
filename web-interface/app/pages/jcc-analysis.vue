@@ -132,7 +132,7 @@ async function process(input: string) {
 
 const reportFromQueryParam = route.query['report'] as string | null
 if (reportFromQueryParam) {
-  process(atob(reportFromQueryParam))
+  fetch(decodeURIComponent(reportFromQueryParam)).then(async result => await process(await result.text()))
 }
 
 function onJccFileChanged() {
