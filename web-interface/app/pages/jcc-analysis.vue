@@ -2,25 +2,35 @@
   <div>
     <version-selection v-model="version" />
 
-    <v-file-input
-        v-model="jccFile"
-        label="Upload JCC Report"
-        accept="application/json"
-        prepend-icon="mdi-file-chart"
-        @change="() => onJccFileChanged()"
-    />
-
-    <v-expansion-panels v-model="activeQuery" variant="accordion">
-      <immutable-query
-          v-for="(query, index) in queries"
-          :key="query.title"
-          :title="query.title"
-          :value="index"
-          :type="query.type"
-          :parameters="query.parameters as any"
-          :refresh="activeQuery === index ? refresh : null"
+    <div v-if="version">
+      <v-file-input
+          v-model="jccFile"
+          label="Upload JCC Report"
+          accept="application/json"
+          prepend-icon="mdi-file-chart"
+          @change="() => onJccFileChanged()"
+          v-if="!reportFromQueryParam"
       />
-    </v-expansion-panels>
+
+      <v-expansion-panels v-model="activeQuery" variant="accordion">
+        <immutable-query
+            v-for="(query, index) in queries"
+            :key="query.title"
+            :title="query.title"
+            :value="index"
+            :type="query.type"
+            :parameters="query.parameters as any"
+            :refresh="activeQuery === index ? refresh : null"
+        />
+      </v-expansion-panels>
+    </div>
+    <v-alert
+        v-else
+        type="info"
+        variant="tonal"
+        title="Missing parameter"
+        text="Please select a version to view the report."
+    />
 
     <mod-information-dialog :version="version" v-model:modId="selectedMod" />
     <file-source-dialog :version="version" v-model:selected-file="selectedFile" />
@@ -35,15 +45,17 @@ import ImmutableQuery from "~/components/immutable-query.vue";
 import {useFileSelection, useModSelection} from "~/utils/globals";
 import ModInformationDialog from "~/components/mod-information-dialog.vue";
 import VersionSelection from "~/components/form/version-selection.vue";
+import {useRoute} from "vue-router";
 
 definePageMeta({
   name: 'JCC Report Analysis'
 })
 
-const jccFile = ref<File>()
-
 const selectedMod = useModSelection()
 const selectedFile = useFileSelection()
+const route = useRoute()
+
+const jccFile = ref<File>()
 
 interface Query<P extends QueryParameterSet, D> {
   title: string
@@ -56,6 +68,11 @@ const activeQuery = ref<number | null>(null)
 
 const refresh = ref(0)
 
+const version = ref<string>('')
+watch(version, (ov, nv) => {
+  if (ov != nv) refresh.value++
+})
+
 function q<P extends QueryParameterSet, D>(type: QueryType<P, D>, additional: Omit<Query<P, D>, 'type'>): Query<P, D> {
   return {
     type: type,
@@ -63,62 +80,64 @@ function q<P extends QueryParameterSet, D>(type: QueryType<P, D>, additional: Om
   }
 }
 
-const version = ref<string>("26.1.2-NeoForge")
-watch(version, (ov, nv) => {
-  if (ov != nv) refresh.value++
-})
+async function process(input: string) {
+  queries.value = []
+  activeQuery.value = null
+  await nextTick()
 
-function onJccFileChanged() {
-  const reader = new FileReader();
-  reader.onload = async e => {
-    queries.value = []
-    activeQuery.value = null
-    await nextTick()
+  const neededQueries: Query<any, any>[] = []
 
-    const neededQueries: Query<any, any>[] = []
+  const report = JSON.parse(input) as JCCReport
+  Object.values(report).forEach(rep => Object.entries(rep).forEach(([clazz, report]) => {
+    if (report.classIncompatibilities.find(wasRemoved)) {
+      neededQueries.push(q(qs.IMPLEMENTATIONS_QUERY, {
+        title: `Implementations of removed class ${clazz}`,
+        parameters: {
+          version: version,
+          class: ref(clazz)
+        }
+      }))
 
-    const report = JSON.parse(e.target!.result! as string) as JCCReport
-    Object.values(report).forEach(rep => Object.entries(rep).forEach(([clazz, report]) => {
-      if (report.classIncompatibilities.find(wasRemoved)) {
-        neededQueries.push(q(qs.IMPLEMENTATIONS_QUERY, {
-          title: `Implementations of removed class ${clazz}`,
-          parameters: {
-            version: version,
-            class: ref(clazz)
-          }
-        }))
-
-        // Removing a class should trigger warnings for references to its methods
+      // Removing a class should trigger warnings for references to its methods
+      neededQueries.push(q(qs.METHOD_REFERENCES_QUERY, {
+        title: `References to methods of removed class ${clazz}`,
+        parameters: {
+          version: version,
+          class: ref(clazz),
+          method: ref('/.*/'),
+          filter: ref(undefined),
+          indirectReferences: ref(true)
+        }
+      }))
+    }
+    Object.entries(report.methodIncompatibilities).forEach(method => {
+      if (method[1].find(wasRemoved)) {
         neededQueries.push(q(qs.METHOD_REFERENCES_QUERY, {
-          title: `References to methods of removed class ${clazz}`,
+          title: `References to removed method ${clazz.split("/").pop()}.${method[0]}`,
           parameters: {
             version: version,
             class: ref(clazz),
-            method: ref('/.*/'),
+            method: ref(method[0]),
             filter: ref(undefined),
             indirectReferences: ref(true)
           }
         }))
       }
-      Object.entries(report.methodIncompatibilities).forEach(method => {
-        if (method[1].find(wasRemoved)) {
-          neededQueries.push(q(qs.METHOD_REFERENCES_QUERY, {
-            title: `References to removed method ${clazz.split("/").pop()}.${method[0]}`,
-            parameters: {
-              version: version,
-              class: ref(clazz),
-              method: ref(method[0]),
-              filter: ref(undefined),
-              indirectReferences: ref(true)
-            }
-          }))
-        }
-      })
-    }))
+    })
+  }))
 
-    queries.value = neededQueries
-    refresh.value++
-  }
+  queries.value = neededQueries
+  refresh.value++
+}
+
+const reportFromQueryParam = route.query['report'] as string | null
+if (reportFromQueryParam) {
+  process(atob(reportFromQueryParam))
+}
+
+function onJccFileChanged() {
+  const reader = new FileReader();
+  reader.onload = async e => await process(e.target!.result! as string)
 
   reader.readAsText(new Blob([jccFile.value!], {type: "application/json"}));
 }
