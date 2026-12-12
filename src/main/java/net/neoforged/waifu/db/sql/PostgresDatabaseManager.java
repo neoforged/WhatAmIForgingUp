@@ -7,9 +7,13 @@ import net.neoforged.waifu.platform.ModLoader;
 import net.neoforged.waifu.util.Utils;
 import org.jdbi.v3.core.ConnectionFactory;
 import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.core.statement.SqlLogger;
+import org.jdbi.v3.core.statement.StatementContext;
 import org.jdbi.v3.postgres.PostgresPlugin;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.postgresql.ds.PGSimpleDataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -20,6 +24,8 @@ import java.util.Properties;
 import java.util.function.Consumer;
 
 public class PostgresDatabaseManager implements DatabaseManager {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PostgresDatabaseManager.class);
+
     private final String url;
     private final Properties baseProperties;
 
@@ -118,7 +124,16 @@ public class PostgresDatabaseManager implements DatabaseManager {
     }
 
     private Jdbi jdbi(Properties props) {
-        return getJdbi(() -> DriverManager.getConnection(url, props));
+        var jdbi = getJdbi(() -> DriverManager.getConnection(url, props));
+        if (Boolean.parseBoolean(System.getenv().getOrDefault("LOG_SQL", "false"))) {
+            jdbi.setSqlLogger(new SqlLogger() {
+                @Override
+                public void logBeforeExecution(StatementContext context) {
+                    LOGGER.info("Executing query:\n{}", context.getStatement().toString());
+                }
+            });
+        }
+        return jdbi;
     }
 
     Jdbi getJdbi(ConnectionFactory factory) {
