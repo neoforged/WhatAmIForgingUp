@@ -2036,11 +2036,12 @@ export type GetMethodReferencesQueryVariables = Exact<{
   loader: Loader;
   class: Scalars['String']['input'];
   methodFilter: MethodPredicate;
+  includeInheritors: Scalars['Boolean']['input'];
   filter?: InputMaybe<ReferencePredicate>;
 }>;
 
 
-export type GetMethodReferencesQuery = { gameVersion: { __typename?: 'GameVersion', class: { __typename?: 'Class', methods: Array<{ __typename?: 'Method', name: string, descriptor: string, references: Array<{ __typename?: 'Reference', owner: { __typename?: 'ClassDefinition', name: string, mod: { __typename?: 'LightweightMod', id: number, name: string } } }> }> } | null } | null };
+export type GetMethodReferencesQuery = { gameVersion: { __typename?: 'GameVersion', class: { __typename?: 'Class', inheritors?: Array<{ __typename?: 'InheritanceTreeClass', name: string, methods: Array<{ __typename?: 'Method', name: string, descriptor: string, references: Array<{ __typename?: 'Reference', owner: { __typename?: 'ClassDefinition', name: string, mod: { __typename?: 'LightweightMod', id: number, name: string } } }> }> }>, methods: Array<{ __typename?: 'Method', name: string, descriptor: string, references: Array<{ __typename?: 'Reference', owner: { __typename?: 'ClassDefinition', name: string, mod: { __typename?: 'LightweightMod', id: number, name: string } } }> }> } | null } | null };
 
 export type GetMethodsAnnotatedQueryVariables = Exact<{
   version: Scalars['String']['input'];

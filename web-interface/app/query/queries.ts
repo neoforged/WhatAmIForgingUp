@@ -1,5 +1,5 @@
 import type {
-  ClassDefinitionPredicate, MethodDefinitionPredicate,
+  ClassDefinitionPredicate, MethodDefinitionPredicate, MethodPredicate,
   RecipeFilePredicate,
   ReferencePredicate,
   TagEntryPredicate
@@ -19,17 +19,18 @@ import {
 } from "~/utils/utils";
 import {CLASSES_ANNOTATED, IMPLEMENTATIONS} from "~~/graphql-requests/classes";
 import {GET_ENUM_EXTENSIONS, RECIPES} from "~~/graphql-requests/data_files";
-import {predicateQueryParameter, stringQueryParameter} from "~/query/query-parameters";
+import {booleanQueryParameter, predicateQueryParameter, stringQueryParameter} from "~/query/query-parameters";
 import {buildTagContainmentTree, build} from "~/components/table/tags-containing.vue"
 import TagsContaining from "~/components/table/tags-containing.vue"
 import {FIELD_REFERENCES} from "~~/graphql-requests/fields";
 
 export const METHOD_REFERENCES_QUERY = queryType(
-    () => h('span', 'Query direct references to the given method.'),
+    () => h('span', 'Query references to the given method.'),
     parameters<{
       class: string;
       method: string;
       filter: ReferencePredicate | undefined;
+      indirectReferences: boolean | undefined;
     }>(params => ({
       class: stringQueryParameter({
         label: 'Class',
@@ -44,25 +45,63 @@ export const METHOD_REFERENCES_QUERY = queryType(
       filter: optional(predicateQueryParameter({
         label: 'Filter',
         type: 'ReferencePredicate'
-      }))
+      })),
+      indirectReferences: booleanQueryParameter({
+        label: 'Include indirect references'
+      })
     })),
-    async (client, params) => fetchWithVersion(client.apollo, METHOD_REFERENCES, {
-      class: params.class.value!.replaceAll('.', '/'),
-      methodFilter: {
-        name: queryToPredicate(params.method.value)
-      },
-      filter: params.filter.value
-    }, params.version.value)
-        .then((result) =>
-            result?.gameVersion?.class?.methods?.flatMap(mtd =>
-                mtd.references.map(ref => ({
-                  mod: ref.owner.mod,
-                  cls: ref.owner.name,
-                  mtd: mtd.name + mtd.descriptor,
-                  _rm: params.method.value
-                }))
-            ) ?? []),
+    async (client, params) => {
+      const methodNameSplit = params.method.value.split('(', 2)
+      const predicate: MethodPredicate =
+          params.method.value.startsWith('/') || methodNameSplit.length == 1 ? {
+            name: queryToPredicate(params.method.value)
+          } : {
+            allOf: [
+              {
+                name: {
+                  equals: methodNameSplit[0]
+                }
+              },
+              {
+                descriptor: {
+                  equals: methodNameSplit[1]
+                }
+              }
+            ]
+          }
 
+      return fetchWithVersion(client.apollo, METHOD_REFERENCES, {
+        class: params.class.value!.replaceAll('.', '/'),
+        methodFilter: predicate,
+        filter: params.filter.value,
+        includeInheritors: params.indirectReferences.value === true
+      }, params.version.value)
+          .then((result) => {
+            if (result?.gameVersion?.class) {
+              const response = result.gameVersion.class.methods?.flatMap(mtd =>
+                  mtd.references.map(ref => ({
+                    mod: ref.owner.mod,
+                    cls: ref.owner.name,
+                    mtd: mtd.name + mtd.descriptor,
+                    _rm: mtd.name
+                  }))
+              ) ?? []
+
+              if (result.gameVersion.class.inheritors) {
+                response.push(...result.gameVersion.class.inheritors?.flatMap(inh => inh.methods.flatMap(mtd =>
+                    mtd.references.map(ref => ({
+                      mod: ref.owner.mod,
+                      cls: ref.owner.name,
+                      mtd: inh.name + '.' + mtd.name + mtd.descriptor,
+                      _rm: mtd.name
+                    })))))
+              }
+
+              return response
+            }
+            return []
+          })
+    },
     renderAsTable([
       modColumn({
         title: 'Mod',
@@ -101,7 +140,7 @@ export const METHODS_ANNOTATED_QUERY = queryType(
       }))
     })),
     async (client, params) => {
-      const values = await client.fetchPaginated(METHODS_ANNOTATED, {
+      const values = await client.fetchPaginated(METHODS_ANNOTATED, params.version, {
         predicate: params.filter.value,
         annotationPredicate: {
           type: {equals: params.annotation.value!.replaceAll('.', '/')}
@@ -215,7 +254,7 @@ export const CLASSES_ANNOTATED_QUERY = queryType(
       }))
     })),
     async (client, params) => {
-      const values = await client.fetchPaginated(CLASSES_ANNOTATED, {
+      const values = await client.fetchPaginated(CLASSES_ANNOTATED, params.version, {
         predicate: {
           allOf: sanitise([
             {
@@ -318,7 +357,7 @@ export const CLASSES_DEFINING_METHODS_QUERY = queryType(
       if (params.descriptor.value) {
         predicates.push({descriptor: queryToPredicate(params.descriptor.value)})
       }
-      const values = await client.fetchPaginated(CLASSES_DEFINING_METHODS, {
+      const values = await client.fetchPaginated(CLASSES_DEFINING_METHODS, params.version, {
         methodFilter: {
           allOf: predicates
         }
@@ -363,7 +402,7 @@ export const MIXINS_CLASS_QUERY = queryType(
       }))
     })),
     (client, params) =>
-        client.fetchPaginated(CLASSES_ANNOTATED, {
+        client.fetchPaginated(CLASSES_ANNOTATED, params.version, {
           predicate: {
             allOf: sanitise([
               {
@@ -432,7 +471,7 @@ export const MIXINS_PACKAGE_QUERY = queryType(
       }))
     })),
     (client, params) =>
-        client.fetchPaginated(CLASSES_ANNOTATED, {
+        client.fetchPaginated(CLASSES_ANNOTATED, params.version, {
           predicate: {
             allOf: sanitise([
               {
@@ -508,7 +547,7 @@ export const RECIPES_QUERY = queryType(
         type: 'RecipeFilePredicate'
       }))
     })),
-    (client, params) => client.fetchPaginated(RECIPES, {
+    (client, params) => client.fetchPaginated(RECIPES, params.version, {
       predicate: {
         allOf: sanitise([
           {
@@ -605,7 +644,7 @@ export const ENUM_EXTENSIONS_QUERY = queryType(
       })
     })),
     async (client, params) => client.fetchPaginated(
-        GET_ENUM_EXTENSIONS,
+        GET_ENUM_EXTENSIONS, params.version,
         {
           enum: params.enum.value!.replaceAll('.', '/')
         },

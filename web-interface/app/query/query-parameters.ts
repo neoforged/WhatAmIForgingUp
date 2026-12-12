@@ -1,6 +1,7 @@
 import VersionSelection from "~/components/form/version-selection.vue";
 import AutocompleteInput from "~/components/form/autocomplete-input.vue";
 import PredicateInput from "~/components/form/predicate-input.vue";
+import {VSwitch} from "vuetify/components";
 
 export interface QueryParameterType<T> {
   label: string
@@ -61,6 +62,27 @@ export function stringQueryParameter(options: {
     },
     serialise: (input) => input,
     deserialise: (input) => input
+  }
+}
+
+export function booleanQueryParameter(options: {
+  label: string,
+}): QueryParameterType<boolean> {
+  return {
+    label: options.label,
+    formComponent: value => {
+      return defineComponent({
+        setup() {
+          return () => h(VSwitch, {
+            modelValue: value.value,
+            'onUpdate:modelValue': v => value.value = v as boolean,
+            label: options.label
+          })
+        }
+      })
+    },
+    serialise: (input) => input ? "true" : "false",
+    deserialise: (input) => input == "true"
   }
 }
 

@@ -7,7 +7,7 @@ import {MOD_INFORMATION} from "~~/graphql-requests/mods";
 
 export interface AdditionalColumn<T> {
   title: string;
-  values: (client: QueryClient, items: T[]) => Promise<any[]>;
+  values: (client: QueryClient, version: string, items: T[]) => Promise<any[]>;
 }
 
 export interface TableColumn<T, Z> {
@@ -62,11 +62,11 @@ export function modColumn<T>(
     additionalColumns: [
       {
         title: 'Mod downloads',
-        values: async (client, items) => {
+        values: async (client, version, items) => {
           return (await fetchWithVersion(client.apollo, MOD_INFORMATION, {
             ids: items.map(it => config.value(it).id),
             includeDownloadUrl: false
-          }, client.version.value))?.gameVersion?._modInformation.map(mi => (mi.curseforge?.downloads ?? 0) + (mi.modrinth?.downloads ?? 0)) ?? [];
+          }, version))?.gameVersion?._modInformation.map(mi => (mi.curseforge?.downloads ?? 0) + (mi.modrinth?.downloads ?? 0)) ?? [];
         }
       }
     ],

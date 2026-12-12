@@ -109,7 +109,8 @@ import {downloadZip, getBaseUrl} from "~/utils/api-utils";
 import {addAlert} from "~/utils/alerts";
 
 const props = defineProps<{
-  client: QueryClient;
+  client: QueryClient,
+  version: string;
   columns: TableColumn<any, any>[],
   loading: boolean,
   items: any[]
@@ -137,7 +138,7 @@ const headers = computed(() => {
 const additionalValues = reactive<any[][]>([])
 watch(selectedAdditionalColumns, (nv) => {
   while (additionalValues.length > 0) additionalValues.pop()
-  nv.forEach((ac, i) => ac.values(props.client, props.items).then(res => additionalValues[i] = res))
+  nv.forEach((ac, i) => ac.values(props.client, props.version, props.items).then(res => additionalValues[i] = res))
 })
 
 const computedItems = computed(() => props.items.map((it, itemIndex) => {
@@ -211,7 +212,7 @@ const downloadSources = async () => {
 
   fetchWithVersion(props.client.apollo, MOD_DOWNLOAD_URLS, {
     ids: modIds
-  }, props.client.version.value).then(async (data) => {
+  }, props.version).then(async (data) => {
     const mods = data?.gameVersion?._modDownloadUrls
     if (!mods) return
     const sourcesZip = new JSZip()

@@ -4,7 +4,7 @@ import type {InputMaybe, StringPredicate} from "~~/graphql-requests/types/__gene
 import {Loader} from "~~/graphql-requests/types/__generated__/graphql";
 import type {RelayConnection} from './graphql-utils'
 import type {Ref} from "vue";
-import {type QueryParameter, type QueryParameterType, versionQueryParameter} from '~/query/query-parameters'
+import {type QueryParameter, type QueryParameterType} from '~/query/query-parameters'
 
 export class QueryClient {
   apollo = useApolloClient().client;
@@ -12,13 +12,12 @@ export class QueryClient {
   private router = useRouter()
 
   parameters: QueryParameter<any>[] = []
-  version = this.defineParameter('version', versionQueryParameter())
 
   defineParameter<T>(key: string, type: QueryParameterType<T>): Ref<T> {
     const queryParam = this.queryParam(key)
     const paramRef = computed({
-      get: () => type.deserialise(queryParam.value ?? ''),
-      set: (nv) => queryParam.value = type.serialise(nv) ?? '',
+      get: () => queryParam.value === undefined ? undefined : type.deserialise(queryParam.value),
+      set: (nv) => queryParam.value = nv === undefined ? undefined : type.serialise(nv),
     })
     this.parameters.push({
       key, type,
@@ -27,7 +26,7 @@ export class QueryClient {
       humanReadable: type.humanReadable ? type.humanReadable(paramRef as any) : undefined,
       optional: false
     })
-    return paramRef
+    return paramRef as any
   }
 
   defineOptionalParameter<T>(key: string, type: QueryParameterType<T>): Ref<T | undefined> {
@@ -68,10 +67,11 @@ export class QueryClient {
       TNode
   >(
       query: TypedDocumentNode<TData, TVariables>,
+      version: Ref<string>,
       variables: Omit<TVariables, 'version' | 'loader'>,
       extract: (data: TData) => RelayConnection<TNode>
   ): Promise<TNode[]> {
-    const splitVersion = this.version.value!!.split('-')
+    const splitVersion = version.value!!.split('-')
     return await loadAll(this.apollo, query, {
       ...variables,
       version: splitVersion[0]!!,

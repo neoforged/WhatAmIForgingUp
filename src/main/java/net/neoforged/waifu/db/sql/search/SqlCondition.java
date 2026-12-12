@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 @FunctionalInterface
 public interface SqlCondition {
     SqlCondition TRUE = condition("true");
+    SqlCondition FALSE = condition("false");
 
     String build(SqlSearchBuilder ctx);
 
@@ -51,7 +52,9 @@ public interface SqlCondition {
     static SqlCondition parseAsCriterion(Map<String, Object> filter, Function<String, FilterCriterion> criteria, @Nullable Set<String> appliedCriteria) {
         var allOf = (List<Map<String, Object>>) filter.get("allOf");
         if (allOf != null) {
-            return SqlCondition.allOf(allOf.stream().filter(Objects::nonNull).map(f -> parseAsCriterion(f, criteria, appliedCriteria)).toList());
+            var allOfCrit = allOf.stream().filter(Objects::nonNull).map(f -> parseAsCriterion(f, criteria, appliedCriteria)).toList();
+            if (allOfCrit.isEmpty()) return FALSE;
+            return SqlCondition.allOf(allOfCrit);
         }
 
         var anyOf = (List<Map<String, Object>>) filter.get("anyOf");

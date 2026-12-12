@@ -14,7 +14,7 @@ type ExtractQueryParameters<T extends QueryParameterSet> = {
   [K in keyof T]: T[K] extends QueryParameterType<infer U> ? Ref<U> : never
 }
 
-type ExtractQueryParametersWithVersion<R extends QueryParameterSet> = ExtractQueryParameters<R> & {
+export type ExtractQueryParametersWithVersion<R extends QueryParameterSet> = ExtractQueryParameters<R> & {
   version: Ref<string>
 }
 
@@ -59,6 +59,7 @@ export function renderAsTable<T extends QueryParameterSet, D>(columns: TableColu
       setup() {
         return () => h(ResultsTable, {
           client: client,
+          version: params.version.value,
           columns: columns,
           items: data.value ?? [],
           loading: data.value === undefined

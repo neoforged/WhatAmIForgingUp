@@ -100,7 +100,7 @@ const submit = async () => {
 
 const allParametersSet = () => {
   for (const param of props.parameters) {
-    if (!param.optional && !(param.value.value as boolean)) return false
+    if (!param.optional && param.value.value === undefined) return false
   }
   return true
 }

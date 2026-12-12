@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import {type QueryType} from '~/query/query-builder'
 import QueryComponent from "~/components/query-component.vue";
+import {type QueryParameterType, versionQueryParameter} from "~/query/query-parameters";
 
 const props = defineProps<{
   type: QueryType<any, any>
@@ -25,7 +26,7 @@ const props = defineProps<{
 const queryClient = useQueryClient()
 
 const parameters: Record<string, Ref> = {}
-parameters['version'] = queryClient.version
+parameters['version'] = queryClient.defineParameter('version', versionQueryParameter())
 
 const defineParameters = new Proxy({}, {
   get(target, prop) {

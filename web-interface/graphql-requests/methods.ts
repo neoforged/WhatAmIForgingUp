@@ -13,18 +13,34 @@ export const METHOD_REFERENCES: TypedDocumentNode<
     GetMethodReferencesQuery,
     GetMethodReferencesQueryVariables
 > = gql`
-    query GetMethodReferences($version: String!, $loader: Loader!, $class: String!, $methodFilter: MethodPredicate!, $filter: ReferencePredicate) {
+    query GetMethodReferences($version: String!, $loader: Loader!, $class: String!, $methodFilter: MethodPredicate!, $includeInheritors: Boolean!, $filter: ReferencePredicate) {
         gameVersion(loader: $loader, version: $version) {
             class(name: $class) {
+                inheritors @include(if: $includeInheritors) {
+                    name
+                    methods(where: $methodFilter) {
+                        name
+                        descriptor
+                        references(where: $filter) {
+                            owner {
+                                mod {
+                                    id
+                                    name
+                                }
+                                name
+                            }
+                        }
+                    }
+                }
                 methods(where: $methodFilter) {
                     name
                     descriptor
                     references(where: $filter) {
                         owner {
-                             mod {
-                                 id
-                                 name
-                             }
+                            mod {
+                                id
+                                name
+                            }
                             name
                         }
                     }
