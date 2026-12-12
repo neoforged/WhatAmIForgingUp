@@ -64,7 +64,7 @@ export const METHOD_REFERENCES_QUERY = queryType(
               },
               {
                 descriptor: {
-                  equals: methodNameSplit[1]
+                  equals: '(' + methodNameSplit[1]
                 }
               }
             ]
