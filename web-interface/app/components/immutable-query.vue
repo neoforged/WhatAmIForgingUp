@@ -1,9 +1,11 @@
 <template>
   <v-expansion-panel
-      :title="props.title"
       :value="props.value"
       @group:selected="onSelected"
   >
+    <v-expansion-panel-title class="query-panel-title">
+      <span class="query-panel-title-text">{{ props.title }}</span>
+    </v-expansion-panel-title>
     <v-expansion-panel-text>
       <component :is="component"/>
     </v-expansion-panel-text>
@@ -57,3 +59,17 @@ async function load() {
   }
 }
 </script>
+
+<style scoped>
+.query-panel-title {
+  padding-block: 14px;
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.query-panel-title-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+</style>

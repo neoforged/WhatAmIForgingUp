@@ -18,7 +18,33 @@ export interface Issue {
 }
 
 export interface JCCReport {
-  [project: string]: ProjectReport
+  reports: {
+    [project: string]: ProjectReport
+  }
+  _waifu_info: WaifuInformation
+}
+
+export interface WaifuInformation {
+  repository: {
+    owner: string
+    repo: string
+  },
+  pull_request: {
+    number: number
+    title: string
+    user: {
+      login: string
+      avatar_url: string
+    }
+    head: {
+      sha: string
+    }
+    _links: {
+      html: {
+        href: string
+      }
+    }
+  }
 }
 
 export function wasRemoved(issue: Issue): boolean {

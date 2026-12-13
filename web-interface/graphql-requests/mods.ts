@@ -34,10 +34,12 @@ export const MOD_INFORMATION: TypedDocumentNode<
                 metadata
                 
                 mavenCoordinates
+                curseforgeProjectId
                 curseforge {
                     ...PlatformInformation
                     fileDownloadUrl(version: $version, loader: $loader) @include(if: $includeDownloadUrl)
                 }
+                modrinthProjectId
                 modrinth {
                     ...PlatformInformation
                     fileDownloadUrl(version: $version, loader: $loader) @include(if: $includeDownloadUrl)

@@ -1,5 +1,17 @@
 <template>
   <div>
+    <div v-if="prInformation" class="mb-4">
+      <v-card
+          :prepend-avatar="prInformation.pull_request.user.avatar_url"
+          :title="`${prInformation.pull_request.title} #${prInformation.pull_request.number}`"
+          :subtitle="`By ${prInformation.pull_request.user.login} | ${prInformation.repository.owner}/${prInformation.repository.repo} | ${prInformation.pull_request.head.sha}`"
+      >
+        <template v-slot:append>
+          <v-btn icon="mdi-open-in-new" target="_blank" :href="prInformation.pull_request._links.html.href"/>
+        </template>
+      </v-card>
+    </div>
+
     <version-selection v-model="version" />
 
     <div v-if="version">
@@ -12,7 +24,7 @@
           v-if="!reportFromQueryParam"
       />
 
-      <v-expansion-panels v-model="activeQuery" variant="accordion">
+      <v-expansion-panels v-model="activeQuery" class="query-panels" variant="accordion">
         <immutable-query
             v-for="(query, index) in queries"
             :key="query.title"
@@ -38,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import type {JCCReport} from "~/utils/jcc";
+import type {JCCReport, WaifuInformation} from "~/utils/jcc";
 import type {ExtractQueryParametersWithVersion, QueryParameterSet, QueryType} from "~/query/query-builder";
 import * as qs from "~/query/queries"
 import ImmutableQuery from "~/components/immutable-query.vue";
@@ -47,8 +59,12 @@ import ModInformationDialog from "~/components/mod-information-dialog.vue";
 import VersionSelection from "~/components/form/version-selection.vue";
 import {useRoute} from "vue-router";
 
+useSeoMeta({
+  title: 'JCC Report Analysis'
+})
+
 definePageMeta({
-  name: 'JCC Report Analysis'
+  title: 'JCC Report Analysis',
 })
 
 const selectedMod = useModSelection()
@@ -56,6 +72,8 @@ const selectedFile = useFileSelection()
 const route = useRoute()
 
 const jccFile = ref<File>()
+
+const prInformation = ref<WaifuInformation>()
 
 interface Query<P extends QueryParameterSet, D> {
   title: string
@@ -68,7 +86,7 @@ const activeQuery = ref<number | null>(null)
 
 const refresh = ref(0)
 
-const version = ref<string>('')
+const version = ref<string>() as Ref<string>
 watch(version, (ov, nv) => {
   if (ov != nv) refresh.value++
 })
@@ -88,7 +106,7 @@ async function process(input: string) {
   const neededQueries: Query<any, any>[] = []
 
   const report = JSON.parse(input) as JCCReport
-  Object.values(report).forEach(rep => Object.entries(rep).forEach(([clazz, report]) => {
+  Object.values(report.reports).forEach(rep => Object.entries(rep).forEach(([clazz, report]) => {
     if (report.classIncompatibilities.find(wasRemoved)) {
       neededQueries.push(q(qs.IMPLEMENTATIONS_QUERY, {
         title: `Implementations of removed class ${clazz}`,
@@ -126,6 +144,7 @@ async function process(input: string) {
     })
   }))
 
+  prInformation.value = report._waifu_info
   queries.value = neededQueries
   refresh.value++
 }
@@ -142,3 +161,9 @@ function onJccFileChanged() {
   reader.readAsText(new Blob([jccFile.value!], {type: "application/json"}));
 }
 </script>
+
+<style scoped>
+.query-panels {
+  gap: 10px;
+}
+</style>
