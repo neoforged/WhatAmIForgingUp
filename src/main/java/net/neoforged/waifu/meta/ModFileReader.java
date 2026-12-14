@@ -229,7 +229,9 @@ public interface ModFileReader {
                         var mod = CommentedConfig.inMemory();
 
                         mod.set("modId", json.get("id").getAsString());
-                        mod.set("version", json.get("version").getAsString());
+                        if (json.has("version")) {
+                            mod.set("version", json.get("version").getAsString());
+                        }
 
                         if (json.has("name")) {
                             mod.set("displayName", json.get("name").getAsString());
